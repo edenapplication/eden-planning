@@ -1,0 +1,39 @@
+[hidden] { display: none !important; }
+
+/* Cases à cocher : corrige l'héritage des styles de formulaire */
+.form .check, .check { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1rem; font-weight: 400; color: var(--text); }
+.form .check input, .check input { width: auto; padding: 0; margin: 0; border: 0; flex: none; }
+
+/* Choix du mode */
+.seg { display: flex; gap: 4px; padding: 4px; margin-bottom: 12px; background: var(--line); border-radius: 12px; }
+.seg button { flex: 1; padding: 9px 6px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 650; cursor: pointer; }
+.seg button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+
+/* Dictée */
+.voice-idle, .voice-wait { padding: 22px 14px; text-align: center; }
+.mic-btn { display: grid; place-items: center; width: 96px; height: 96px; margin: 6px auto 12px; border: 0; border-radius: 50%;
+    background: var(--brand); color: var(--on-brand); box-shadow: var(--shadow); cursor: pointer; }
+.mic-btn.rec { background: var(--danger); color: #fff; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.rec-timer { margin: 4px 0; font-size: 1.9rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.spinner { width: 34px; height: 34px; margin: 8px auto 12px; border: 4px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.strong { font-weight: 650; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+
+/* Formulaire */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field.uncertain { padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, #f79009 14%, transparent); outline: 1px solid color-mix(in srgb, #f79009 55%, transparent); }
+.field.uncertain > label::after { content: " — à préciser"; color: #b54708; font-weight: 650; }
+.preview { display: grid; gap: 6px; margin: 0 0 12px; }
+.alert.small { margin: 0; padding: 6px 10px; font-size: .85rem; }
+.weekdays { display: flex; flex-wrap: wrap; gap: 6px; }
+details.card summary { padding: 2px 0; }
+details.card[open] summary { margin-bottom: 10px; }
+
+/* Agenda */
+.agenda-nav { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
+.agenda-nav .range { flex: 1; text-align: center; font-weight: 650; }
+.agenda-day h3 { display: flex; align-items: center; gap: 8px; }
+.agenda-item.masked { opacity: .8; }
+.agenda-note { margin: 0 0 6px; padding: 6px 10px; border-radius: 10px; font-size: .85rem; background: color-mix(in srgb, #6941c6 12%, transparent); }

@@ -1,0 +1,9 @@
+.bar { height: 8px; margin: 8px 0; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--brand); }
+.dist { display: grid; grid-template-columns: 6.5em 1fr 2.5em; gap: 8px; align-items: center; margin: 4px 0; font-size: .85rem; }
+.dist .bar { margin: 0; }
+.dist b { text-align: right; }
+.export-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.filters .field { margin-bottom: 10px; }
+.filters .grid2 { align-items: end; }
+.filters input[type="date"], .filters select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }

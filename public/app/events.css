@@ -1,0 +1,9 @@
+.badge.resp-pending { --c: #b54708; }
+.badge.resp-accepted { --c: #067647; }
+.badge.resp-declined { --c: #b42318; }
+.card.event { border-left: 4px solid #6941c6; }
+.tag.event { background: color-mix(in srgb, #6941c6 16%, transparent); color: #6941c6; }
+.person-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.person-row:last-child { border-bottom: 0; }
+.person-row .reason { flex-basis: 100%; }
+@media (prefers-color-scheme: dark) { .tag.event { color: #b9a3f2; } }

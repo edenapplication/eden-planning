@@ -1,0 +1,133 @@
+name: eden-planning
+
+x-php: &php
+  image: eden-planning-app
+  restart: unless-stopped
+  volumes:
+    - ./.env:/var/www/html/.env:ro
+    - storage:/var/www/html/storage
+  depends_on:
+    db:
+      condition: service_healthy
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_DATABASE}
+      MARIADB_USER: ${DB_USERNAME}
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=60
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    <<: *php
+    build:
+      context: .
+      target: app
+    environment:
+      RUN_MIGRATIONS: "true"
+    mem_limit: 768m
+
+  queue:
+    <<: *php
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600", "--memory=200"]
+    mem_limit: 256m
+
+  scheduler:
+    <<: *php
+    command: ["php", "artisan", "schedule:work"]
+    mem_limit: 256m
+
+  web:
+    build:
+      context: .
+      target: web
+    image: eden-planning-web
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Sauvegarde de la base chaque nuit à 2 h (heure de Douala), conservée 30 jours
+  backup:
+    image: mariadb:11.4
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: Africa/Douala
+      MYSQL_PWD: ${DB_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          now=$$(date +%s)
+          next=$$(date -d '02:00' +%s)
+          if [ "$$next" -le "$$now" ]; then next=$$((next + 86400)); fi
+          sleep $$((next - now))
+          f=/backups/eden_$$(date +%F_%H%M).sql
+          if mariadb-dump -h db -u "${DB_USERNAME}" --single-transaction --routines --default-character-set=utf8mb4 "${DB_DATABASE}" > "$$f"; then
+            gzip -f "$$f"
+          else
+            rm -f "$$f"
+          fi
+          find /backups -name 'eden_*.sql.gz' -mtime +30 -delete
+        done
+    mem_limit: 128m
+
+  # Tunnel HTTPS Cloudflare : démarré seulement avec « --profile tunnel »
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - web
+    mem_limit: 128m
+
+volumes:
+  db_data:
+  storage:
