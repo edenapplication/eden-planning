@@ -103,9 +103,9 @@ return [
     */
 
     'batching' => [
-        'database' => env('DB_CONNECTION', 'sqlite'),
-        'table' => 'job_batches',
-    ],
+    'database' => env('DB_CONNECTION', 'mysql'),
+    'table' => 'job_batches',
+],
 
     /*
     |--------------------------------------------------------------------------
@@ -121,9 +121,9 @@ return [
     */
 
     'failed' => [
-        'driver' => env('QUEUE_FAILED_DRIVER', 'database-uuids'),
-        'database' => env('DB_CONNECTION', 'sqlite'),
-        'table' => 'failed_jobs',
-    ],
+    'driver' => env('QUEUE_FAILED_DRIVER', 'database-uuids'),
+    'database' => env('DB_CONNECTION', 'mysql'),
+    'table' => 'failed_jobs',
+],
 
 ];
