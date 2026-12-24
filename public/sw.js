@@ -111,7 +111,19 @@ self.addEventListener('push', event => {
         options.vibrate = [200, 100, 200, 100, 200];
     }
 
-    event.waitUntil(self.registration.showNotification(data.title || 'EDEN Planning', options));
+    event.waitUntil((async () => {
+        await self.registration.showNotification(data.title || 'EDEN Planning', options);
+
+        // Si l'application est ouverte, elle joue le son d'alerte
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+
+        windows.forEach(client => client.postMessage({
+            type: 'push',
+            alarm: !!data.alarm,
+            title: data.title || '',
+            notification_id: data.notification_id || null,
+        }));
+    })());
 });
 
 self.addEventListener('notificationclick', event => {

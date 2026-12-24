@@ -1,0 +1,33 @@
+/* Agenda en grille horaire (grand écran) */
+body.wide-agenda .view { max-width: 1240px; }
+.grid-wrap { overflow-x: auto; padding-bottom: 6px; }
+.ag { min-width: calc(3.2rem + var(--cols) * 8.5rem); }
+.ag-row { display: grid; grid-template-columns: 3.2rem repeat(var(--cols), minmax(0, 1fr)); }
+.ag-head > div, .ag-due > div { padding: 4px 6px; }
+.ag-day { border-left: 1px solid var(--line); font-size: .85rem; }
+.ag-day strong { display: block; }
+.ag-day.today strong { color: var(--brand); }
+.ag-day .tag { margin-top: 2px; }
+.ag-note { margin-top: 2px; padding: 1px 6px; border-radius: 6px; font-size: .72rem; background: color-mix(in srgb, #6941c6 12%, transparent); }
+.ag-label { font-size: .72rem; color: var(--muted); padding-top: 8px; }
+.ag-cell { border-left: 1px solid var(--line); display: grid; gap: 3px; align-content: start; }
+.ag-chip { display: block; padding: 2px 6px; border-left: 3px solid var(--brand); border-radius: 5px; background: var(--card); font-size: .75rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-shadow: var(--shadow); }
+.ag-body { border-top: 1px solid var(--line); }
+.ag-times { position: relative; }
+.ag-times span { position: absolute; right: 6px; transform: translateY(-7px); font-size: .7rem; color: var(--muted); }
+.ag-col { position: relative; border-left: 1px solid var(--line);
+    background-image: repeating-linear-gradient(to bottom, var(--line) 0, var(--line) 1px, transparent 1px, transparent 48px); }
+.ag-block { position: absolute; display: block; overflow: hidden; padding: 2px 5px; border-radius: 6px; border-left: 4px solid #64748B;
+    background: color-mix(in srgb, var(--card) 88%, #64748B); box-shadow: var(--shadow); font-size: .76rem; line-height: 1.25; }
+.ag-block strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ag-block .small { font-size: .7rem; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ag-block.event { background: color-mix(in srgb, #6941c6 14%, var(--card)); }
+.ag-block.masked { opacity: .75; background: repeating-linear-gradient(45deg, var(--line) 0, var(--line) 6px, transparent 6px, transparent 12px); }
+.ag-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger); z-index: 2; pointer-events: none; }
+.ag-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+
+/* Modèles de rapport et journal d'audit */
+.section-edit { border-left: 4px solid var(--brand); }
+.section-edit.off { opacity: .65; }
+.audit-lines { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: var(--line); word-break: break-word; }
+.sound-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

@@ -1,8 +1,11 @@
 @php
     $modules = [
-        'main' => 'main.js', 'api' => 'api.js', 'ui' => 'ui.js', 'push' => 'push.js', 'voice' => 'voice.js',
+        'main' => 'main.js', 'api' => 'api.js', 'ui' => 'ui.js', 'push' => 'push.js', 'voice' => 'voice.js', 'alerts' => 'alerts.js',
     ];
-    foreach (['home', 'tasks', 'task', 'notifications', 'settings', 'agenda', 'new-task', 'admin', 'events', 'event', 'stats', 'reports', 'report'] as $view) {
+    foreach ([
+        'home', 'tasks', 'task', 'notifications', 'settings', 'agenda', 'new-task', 'admin', 'events', 'event',
+        'stats', 'reports', 'report', 'admin-home', 'admin-templates', 'admin-audit',
+    ] as $view) {
         $modules["view/{$view}"] = "views/{$view}.js";
     }
 
@@ -35,6 +38,7 @@
     <link rel="stylesheet" href="/app/events.css?v={{ $stamp('events.css') }}">
     <link rel="stylesheet" href="/app/stats.css?v={{ $stamp('stats.css') }}">
     <link rel="stylesheet" href="/app/reports.css?v={{ $stamp('reports.css') }}">
+    <link rel="stylesheet" href="/app/finitions.css?v={{ $stamp('finitions.css') }}">
     <title>EDEN Planning</title>
 </head>
 <body>

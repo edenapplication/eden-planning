@@ -39,7 +39,11 @@ export async function render(root, params, ctx) {
     }
 
     function item(n) {
-        const href = n.task_id ? `#/tache/${n.task_id}` : (n.event_id ? `#/evenement/${n.event_id}` : '#/notifications');
+        const reportId = n.data && n.data.report_id;
+        const href = n.task_id ? `#/tache/${n.task_id}`
+            : n.event_id ? `#/evenement/${n.event_id}`
+                : reportId ? `#/rapport/${reportId}`
+                    : '#/notifications';
 
         const el = h('a', { class: `card notif${n.read ? '' : ' unread'}`, href },
             h('strong', {}, n.title),

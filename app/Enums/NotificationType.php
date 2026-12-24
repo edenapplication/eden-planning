@@ -43,6 +43,7 @@ enum NotificationType: string
     case EventCancelled = 'event_cancelled';
     case EventResponded = 'event_responded';
     case EventReminder = 'event_reminder';
+    case ReportReady = 'report_ready';
 
     public function label(): string
     {
@@ -86,6 +87,7 @@ enum NotificationType: string
             self::EventCancelled => 'Événement annulé',
             self::EventResponded => 'Réponse à un événement',
             self::EventReminder => 'Rappel d\'événement',
+            self::ReportReady => 'Rapport prêt',
         };
     }
 

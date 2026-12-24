@@ -1,6 +1,7 @@
 import { api } from 'api';
 import { h, toast, confirmDialog } from 'ui';
 import { pushStatus, enablePush, disablePush, isIOS, isStandalone } from 'push';
+import { soundEnabled, setSoundEnabled, playAlarm, unlockAudio } from 'alerts';
 
 export async function render(root, params, ctx) {
     ctx.setTitle('Réglages', '#/');
@@ -53,6 +54,18 @@ export async function render(root, params, ctx) {
     }
 
     drawPush(push);
+
+    // ---- Son des alertes (propre à cet appareil)
+    const sound = h('input', { type: 'checkbox', checked: soundEnabled() });
+
+    sound.addEventListener('change', () => setSoundEnabled(sound.checked));
+
+    const soundTest = h('button', { class: 'btn small', type: 'button' }, 'Tester le son');
+
+    soundTest.addEventListener('click', async () => {
+        await unlockAudio();
+        playAlarm({ force: true });
+    });
 
     // ---- Préférences
     const quietStart = h('input', { type: 'time', value: prefs.quiet_start || '' });
@@ -139,6 +152,12 @@ export async function render(root, params, ctx) {
 
         h('h3', {}, 'Notifications sur cet appareil'),
         h('section', { class: 'card' }, pushBox),
+
+        h('h3', {}, 'Son des alertes'),
+        h('section', { class: 'card' },
+            h('label', { class: 'check' }, sound, 'Son et vibration pour les alertes horaires (application ouverte)'),
+            h('p', { class: 'muted small' }, 'Début imminent, démarrage automatique, fin imminente, rappel d\'événement. Ce réglage est propre à cet appareil. Le navigateur n\'autorise le son qu\'après un premier toucher dans la page.'),
+            h('div', { class: 'sound-row' }, soundTest)),
 
         h('h3', {}, 'Préférences de notification'),
         h('section', { class: 'card form' },

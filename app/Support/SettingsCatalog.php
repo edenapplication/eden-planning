@@ -33,6 +33,8 @@ final class SettingsCatalog
             ['key' => 'voice_max_seconds', 'group' => 'Voix', 'label' => 'Durée maximale d\'une dictée (secondes)', 'type' => 'int', 'min' => 10, 'max' => 180, 'default' => 60],
             ['key' => 'voice_daily_quota', 'group' => 'Voix', 'label' => 'Dictées par utilisateur et par jour', 'type' => 'int', 'min' => 1, 'max' => 500, 'default' => 30],
             ['key' => 'voice_languages', 'group' => 'Voix', 'label' => 'Langues de dictée', 'type' => 'langs', 'default' => ['fr', 'en']],
+
+            ['key' => 'report_daily_quota', 'group' => 'Rapports', 'label' => 'Rédactions de rapport par IA, par personne et par jour', 'type' => 'int', 'min' => 1, 'max' => 200, 'default' => 20],
         ];
     }
 

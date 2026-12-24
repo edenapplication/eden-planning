@@ -1,6 +1,7 @@
 import { api } from 'api';
-import { h, icon, setMe } from 'ui';
+import { h, icon, setMe, toast } from 'ui';
 import { registerSW } from 'push';
+import { armUnlock, claim, isAlarmType, playAlarm } from 'alerts';
 
 const root = document.getElementById('view');
 const titleEl = document.getElementById('title');
@@ -9,9 +10,9 @@ const tabbar = document.getElementById('tabbar');
 const offlineEl = document.getElementById('offline');
 const adminEl = document.getElementById('admin');
 
-const ADMIN_PERMISSIONS = ['users.manage', 'schedules.manage', 'holidays.manage', 'settings.manage'];
+const ADMIN_PERMISSIONS = ['users.manage', 'schedules.manage', 'holidays.manage', 'settings.manage', 'audit.view'];
 
-// [motif, module] — les modules absents (lot suivant) affichent « bientôt »
+// [motif, module] — les plus précis d'abord
 const routes = [
     [/^\/$/, 'home'],
     [/^\/taches$/, 'tasks'],
@@ -25,7 +26,10 @@ const routes = [
     [/^\/rapports$/, 'reports'],
     [/^\/rapport\/(\d+)$/, 'report'],
     [/^\/nouvelle$/, 'new-task'],
-    [/^\/admin(?:\/([a-z-]+))?$/, 'admin'],
+    [/^\/admin$/, 'admin-home'],
+    [/^\/admin\/modeles$/, 'admin-templates'],
+    [/^\/admin\/journal$/, 'admin-audit'],
+    [/^\/admin\/([a-z-]+)$/, 'admin'],
 ];
 
 const tabs = [
@@ -39,6 +43,7 @@ const tabs = [
 let routeToken = 0;
 let current = null;
 let lastRefresh = Date.now();
+let alarmSeen = null; // plus grand identifiant déjà vu : évite de rejouer une alarme au chargement
 
 const ctx = {
     user: null,
@@ -71,7 +76,7 @@ function updateTabs(path) {
 
 async function refreshBadge() {
     try {
-        const res = await api.get('/api/notifications', { unread: 1, per_page: 1 });
+        const res = await api.get('/api/notifications', { unread: 1, per_page: 10 });
         const n = res.meta.unread_count;
         const el = tabbar.querySelector('.count');
 
@@ -83,6 +88,22 @@ async function refreshBadge() {
         if ('setAppBadge' in navigator) {
             if (n) navigator.setAppBadge(n).catch(() => {});
             else navigator.clearAppBadge().catch(() => {});
+        }
+
+        // Alerte sonore pour les nouvelles alertes horaires
+        const maxId = res.data.reduce((m, x) => Math.max(m, x.id), 0);
+
+        if (alarmSeen === null) {
+            alarmSeen = maxId;
+        } else {
+            const fresh = res.data.filter(x => x.id > alarmSeen && isAlarmType(x.type) && claim(x.id));
+
+            alarmSeen = Math.max(alarmSeen, maxId);
+
+            if (fresh.length) {
+                playAlarm();
+                toast(fresh[0].title, 'info');
+            }
         }
     } catch {
         // sans importance
@@ -128,9 +149,7 @@ async function route() {
         if (token !== routeToken) return;
 
         ctx.setTitle('Bientôt disponible', '#/');
-        show(h('div', { class: 'card' },
-            h('p', {}, 'Cette section sera ajoutée au prochain lot.'),
-            found[1] === 'new-task' ? h('p', {}, h('a', { class: 'btn primary', href: '/voix' }, 'Ouvrir l\'outil de dictée (test)')) : null));
+        show(h('div', { class: 'card' }, h('p', {}, 'Cette section sera ajoutée au prochain lot.')));
 
         return;
     }
@@ -152,6 +171,7 @@ function launchUrl() {
     const params = new URLSearchParams(location.search);
     const task = Number(params.get('tache'));
     const event = Number(params.get('evenement'));
+    const report = Number(params.get('rapport'));
 
     if (task) {
         history.replaceState(null, '', '/');
@@ -159,6 +179,9 @@ function launchUrl() {
     } else if (event) {
         history.replaceState(null, '', '/');
         location.hash = `#/evenement/${event}`;
+    } else if (report) {
+        history.replaceState(null, '', '/');
+        location.hash = `#/rapport/${report}`;
     } else if (location.pathname === '/notifications') {
         history.replaceState(null, '', '/');
         location.hash = '#/notifications';
@@ -167,11 +190,29 @@ function launchUrl() {
 
 async function boot() {
     registerSW();
+    armUnlock();
 
     window.addEventListener('beforeinstallprompt', e => {
         e.preventDefault();
         window.__installPrompt = e;
     });
+
+    // Le service worker prévient la page ouverte quand une notification push arrive
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', e => {
+            const data = e.data || {};
+
+            if (data.type !== 'push') return;
+
+            if (data.alarm && document.visibilityState === 'visible' && claim(data.notification_id)) {
+                playAlarm();
+
+                if (data.title) toast(data.title, 'info');
+            }
+
+            refreshBadge();
+        });
+    }
 
     launchUrl();
 

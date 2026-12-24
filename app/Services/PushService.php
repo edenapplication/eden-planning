@@ -73,12 +73,20 @@ class PushService
     public function payload(UserNotification $notification): array
     {
         $sensitive = $notification->is_sensitive;
+        $data = (array) ($notification->data ?? []);
+
+        $url = match (true) {
+            $notification->task_id !== null => '/?tache=' . $notification->task_id,
+            $notification->event_id !== null => '/?evenement=' . $notification->event_id,
+            ! empty($data['report_id']) => '/?rapport=' . (int) $data['report_id'],
+            default => '/notifications',
+        };
 
         return [
             'title' => $sensitive ? 'EDEN Planning' : $notification->title,
             'body' => $sensitive ? 'Vous avez une nouvelle notification.' : (string) $notification->body,
             'tag' => 'n-' . $notification->id,
-            'url' => $notification->task_id ? '/?tache=' . $notification->task_id : '/notifications',
+            'url' => $url,
             'notification_id' => $notification->id,
             'alarm' => (bool) $this->type($notification)?->alarm(),
         ];
