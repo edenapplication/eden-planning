@@ -18,10 +18,11 @@ function drawIcon(int $size, float $radiusRatio)
     $big = $size * $scale;
     $img = imagecreatetruecolor($big, $big);
 
-    $teal = imagecolorallocate($img, 15, 118, 110);
+    $blue = imagecolorallocate($img, 29, 78, 216);
+    $red = imagecolorallocate($img, 220, 38, 38);
     $white = imagecolorallocate($img, 255, 255, 255);
 
-    imagefilledrectangle($img, 0, 0, $big, $big, $teal);
+    imagefilledrectangle($img, 0, 0, $big, $big, $blue);
 
     $cx = $big / 2;
     $cy = $big / 2;
@@ -29,13 +30,13 @@ function drawIcon(int $size, float $radiusRatio)
 
     imagefilledellipse($img, (int) $cx, (int) $cy, (int) ($r * 2), (int) ($r * 2), $white);
 
-    // Coche
+    // Coche rouge
     imagesetthickness($img, max(2, (int) ($r * 0.22)));
     $p1 = [(int) ($cx - 0.50 * $r), (int) ($cy + 0.02 * $r)];
     $p2 = [(int) ($cx - 0.12 * $r), (int) ($cy + 0.40 * $r)];
     $p3 = [(int) ($cx + 0.52 * $r), (int) ($cy - 0.38 * $r)];
-    imageline($img, $p1[0], $p1[1], $p2[0], $p2[1], $teal);
-    imageline($img, $p2[0], $p2[1], $p3[0], $p3[1], $teal);
+    imageline($img, $p1[0], $p1[1], $p2[0], $p2[1], $red);
+    imageline($img, $p2[0], $p2[1], $p3[0], $p3[1], $red);
 
     $out = imagecreatetruecolor($size, $size);
     imagecopyresampled($out, $img, 0, 0, 0, 0, $size, $size, $big, $big);

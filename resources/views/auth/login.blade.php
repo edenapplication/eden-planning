@@ -3,15 +3,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0f766e">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="color-scheme" content="light">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" type="image/png" href="/icons/icon-192.png">
-    <link rel="stylesheet" href="/app/app.css">
+    <link rel="stylesheet" href="/app/app.css?v={{ is_file(public_path('app/app.css')) ? filemtime(public_path('app/app.css')) : 0 }}">
+    <link rel="stylesheet" href="/app/theme.css?v={{ is_file(public_path('app/theme.css')) ? filemtime(public_path('app/theme.css')) : 0 }}">
     <title>Connexion — EDEN Planning</title>
 </head>
 <body class="auth-page">
     <main class="auth card">
-        <h1>EDEN Planning</h1>
+        <h1>EDEN <span class="accent">Planning</span></h1>
         <p class="muted">Connectez-vous pour accéder à vos tâches.</p>
 
         @if ($errors->any())

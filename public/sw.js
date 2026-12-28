@@ -33,7 +33,27 @@ self.addEventListener('fetch', event => {
     } else if (url.pathname.startsWith('/app/') || url.pathname.startsWith('/icons/') || url.pathname === '/manifest.webmanifest') {
         event.respondWith(networkFirst(request, SHELL, false));
     }
+    // /version.json n'est pas intercepté : il va toujours au serveur
 });
+
+/** Enregistre la réponse ; les fichiers de l'interface portent un numéro de version (?v=...) : on supprime les anciennes copies. */
+async function remember(cache, request, response) {
+    await cache.put(request, response);
+
+    const url = new URL(request.url);
+
+    if (url.search && url.pathname.startsWith('/app/')) {
+        const keys = await cache.keys();
+
+        await Promise.all(keys
+            .filter(k => {
+                const other = new URL(k.url);
+
+                return other.pathname === url.pathname && other.search !== url.search;
+            })
+            .map(k => cache.delete(k)));
+    }
+}
 
 // Réseau d'abord ; hors connexion, dernière version enregistrée
 async function networkFirst(request, cacheName, markCached) {
@@ -43,7 +63,7 @@ async function networkFirst(request, cacheName, markCached) {
         const response = await fetch(request);
 
         if (response.ok) {
-            cache.put(request, response.clone());
+            remember(cache, request, response.clone()).catch(() => {});
         }
 
         return response;

@@ -1,0 +1,112 @@
+/* Thème Eden : fond blanc, bleu et rouge.
+   Chargé en dernier : il remplace les couleurs des autres feuilles de style. */
+
+:root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #5b6b86;
+    --line: #d9e2f1;
+    --brand: #1d4ed8;
+    --brand-dark: #1e3a8a;
+    --brand-soft: #eaf0ff;
+    --on-brand: #ffffff;
+    --danger: #dc2626;
+    --danger-dark: #b91c1c;
+    --danger-soft: #fdecec;
+    --edge: #b9c9f0;
+    --edge-red: #f5b5b5;
+    --shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .04);
+}
+
+html, body { background: var(--bg); color: var(--text); }
+
+input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+
+/* Barres */
+.topbar { background: #fff; border-bottom: 2px solid var(--brand); }
+.topbar h1 { color: var(--brand); }
+.icon-btn { color: var(--brand); }
+.icon-btn:active { background: var(--brand-soft); }
+.tabbar { background: #fff; border-top: 2px solid var(--line); }
+.tab { color: #6b7a99; }
+.tab.active { color: var(--brand); }
+.tab.fab .fab-circle { background: var(--danger); color: #fff; box-shadow: 0 4px 10px rgba(220, 38, 38, .35); }
+.tab.fab.active { color: var(--danger); }
+.offline { background: var(--danger); color: #fff; }
+
+/* Titres et cartes */
+h2 { color: var(--brand-dark); }
+h3 { color: var(--brand); }
+.greeting { color: var(--brand-dark); }
+.card { border: 1px solid var(--line); box-shadow: var(--shadow); }
+a.card:active { background: var(--brand-soft); }
+.card.task { border-left: 4px solid var(--brand); }
+.card.task.pr-high { border-left-color: #f87171; }
+.card.task.pr-urgent { border-left-color: var(--danger); }
+.card.event { border-left-color: var(--brand-dark); }
+details.card > summary { color: var(--brand-dark); }
+.tile { border-color: var(--line); }
+.tile b { color: var(--brand); }
+.tile.alert b { color: var(--danger); }
+.auth.card { border-top: 4px solid var(--brand); }
+.auth h1 .accent { color: var(--danger); }
+
+/* Boutons */
+.btn { background: #fff; color: var(--brand); border: 1px solid var(--edge); }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.danger-o { background: #fff; color: var(--danger); border-color: var(--edge-red); }
+@media (hover: hover) {
+    .btn:hover { background: var(--brand-soft); }
+    .btn.primary:hover { background: var(--brand-dark); }
+    .btn.danger:hover { background: var(--danger-dark); }
+    .btn.danger-o:hover { background: var(--danger-soft); }
+}
+
+/* Filtres et onglets de choix */
+.chip { background: #fff; color: var(--brand); border-color: var(--edge); }
+.chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.seg { background: var(--brand-soft); }
+.seg button { color: var(--brand); }
+.seg button.on { background: var(--brand); color: #fff; box-shadow: none; }
+
+/* États des tâches : bleu pour l'avancement normal, gris pour les pauses, rouge pour les problèmes */
+.st-pending_acceptance { --c: #3b82f6; }
+.st-scheduled { --c: #2563eb; }
+.st-in_progress { --c: #1d4ed8; }
+.st-completed { --c: #1e3a8a; }
+.st-paused, .st-suspended { --c: #475569; }
+.st-cancelled { --c: #64748b; }
+.st-rejected, .st-expired { --c: #dc2626; }
+.badge.resp-pending { --c: #64748b; }
+.badge.resp-accepted { --c: #1d4ed8; }
+.badge.resp-declined { --c: #dc2626; }
+
+/* Étiquettes */
+.tag { background: var(--brand-soft); color: var(--brand-dark); }
+.tag.danger { background: var(--danger-soft); color: var(--danger-dark); }
+.tag.pr-high { background: #fde2e2; color: var(--danger-dark); }
+.tag.pr-urgent { background: var(--danger); color: #fff; }
+.tag.event { background: var(--brand-soft); color: var(--brand-dark); }
+
+/* Messages */
+.alert { background: var(--danger-soft); border: 1px solid var(--edge-red); }
+.alert.danger { background: #fbd5d5; border-color: #f08a8a; }
+.alert.info { background: var(--brand-soft); border-color: var(--edge); }
+.toast { background: #0f172a; }
+.toast.success { background: var(--brand); }
+.toast.error { background: var(--danger); }
+.field.uncertain { background: var(--danger-soft); outline: 1px solid var(--edge-red); }
+.field.uncertain > label::after { color: var(--danger-dark); }
+
+/* Agenda : les événements en bleu foncé, la ligne de l'heure actuelle en rouge */
+.agenda-note, .ag-note { background: var(--brand-soft); color: var(--brand-dark); }
+.card.agenda-item.event { border-left-color: var(--brand-dark) !important; }
+.ag-block.event { border-left-color: var(--brand-dark) !important; background: var(--brand-soft); }
+.ag-day.today strong { color: var(--brand); }
+
+/* Tableaux des rapports et statistiques */
+table.rt th { background: var(--brand-soft); color: var(--brand-dark); }
