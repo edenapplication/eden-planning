@@ -3,6 +3,7 @@ import {
     h, toast, askForm, confirmDialog, withPlanning, badge, dt, when, toInput, fromInput,
     RATINGS, PRIORITIES, fmtMinutes, slotMinutes,
 } from 'ui';
+import { countdown } from 'countdown';
 
 export async function render(root, params, ctx) {
     const id = Number(params[0]);
@@ -388,7 +389,8 @@ export async function render(root, params, ctx) {
                     t.priority.value !== 'normal' ? h('span', { class: `tag pr-${t.priority.value}` }, t.priority.label) : null),
                 h('h2', {}, t.title),
                 h('p', { class: 'muted' }, when(t)),
-                t.overdue ? h('span', { class: 'tag danger' }, 'Échéance dépassée') : null,
+                countdown(t, { big: true }),
+                t.is_priority ? h('span', { class: 'tag priority' }, 'Priorité') : null,
                 t.visibility.value === 'confidential' ? h('span', { class: 'tag' }, 'Confidentielle') : null),
 
             t.open_pause ? h('div', { class: 'alert' },

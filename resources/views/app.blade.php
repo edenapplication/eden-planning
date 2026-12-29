@@ -3,7 +3,7 @@
 
     $modules = [
         'main' => 'main.js', 'api' => 'api.js', 'ui' => 'ui.js', 'push' => 'push.js', 'voice' => 'voice.js',
-        'alerts' => 'alerts.js', 'updater' => 'updater.js',
+        'alerts' => 'alerts.js', 'updater' => 'updater.js', 'loader' => 'loader.js', 'countdown' => 'countdown.js',
     ];
     foreach ([
         'home', 'tasks', 'task', 'notifications', 'settings', 'agenda', 'new-task', 'admin', 'events', 'event',
@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="/app/reports.css?v={{ $stamp('reports.css') }}">
     <link rel="stylesheet" href="/app/finitions.css?v={{ $stamp('finitions.css') }}">
     <link rel="stylesheet" href="/app/theme.css?v={{ $stamp('theme.css') }}">
+    <link rel="stylesheet" href="/app/ux.css?v={{ $stamp('ux.css') }}">
     <title>EDEN Planning</title>
     <script>
         // Les écrans passent parfois des listes ou des valeurs vides à append / replaceChildren :

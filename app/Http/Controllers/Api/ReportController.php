@@ -20,10 +20,10 @@ class ReportController extends ApiController
     ) {
     }
 
-    public function options(Request $request): JsonResponse
-    {
-        return response()->json(['data' => $this->reports->options($request->user())]);
-    }
+   public function options(Request $request): array
+{
+    return $this->reports->options($request->user());
+}
 
     public function index(Request $request): JsonResponse
     {

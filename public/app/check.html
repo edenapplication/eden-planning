@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Contrôle des fichiers — EDEN Planning</title>
+    <style>
+        body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; color: #0f172a; background: #fff; }
+        h1 { font-size: 1.3rem; color: #1d4ed8; }
+        ul { padding-left: 0; list-style: none; }
+        li { margin: 4px 0; word-break: break-word; }
+        .ok { color: #1d4ed8; }
+        .ko { color: #dc2626; font-weight: 600; }
+        #summary { padding: 10px 12px; border-radius: 10px; background: #eaf0ff; margin: 12px 0; }
+        #summary.bad { background: #fdecec; }
+        a { color: #1d4ed8; }
+    </style>
+    <script type="importmap">
+    { "imports": {
+        "api": "/app/api.js",
+        "ui": "/app/ui.js",
+        "push": "/app/push.js",
+        "voice": "/app/voice.js",
+        "alerts": "/app/alerts.js",
+        "loader": "/app/loader.js",
+        "countdown": "/app/countdown.js",
+        "view/home": "/app/views/home.js",
+        "view/tasks": "/app/views/tasks.js",
+        "view/task": "/app/views/task.js",
+        "view/notifications": "/app/views/notifications.js",
+        "view/settings": "/app/views/settings.js",
+        "view/agenda": "/app/views/agenda.js",
+        "view/new-task": "/app/views/new-task.js",
+        "view/admin": "/app/views/admin.js",
+        "view/events": "/app/views/events.js",
+        "view/event": "/app/views/event.js",
+        "view/stats": "/app/views/stats.js",
+        "view/reports": "/app/views/reports.js",
+        "view/report": "/app/views/report.js",
+        "view/admin-home": "/app/views/admin-home.js",
+        "view/admin-templates": "/app/views/admin-templates.js",
+        "view/admin-audit": "/app/views/admin-audit.js"
+    } }
+    </script>
+</head>
+<body>
+    <h1>Contrôle des fichiers de l'application</h1>
+    <p>Cette page vérifie que chaque fichier est présent, complet et sans erreur de syntaxe. Elle ne modifie rien.</p>
+    <div id="summary">Vérification en cours…</div>
+    <ul id="list"></ul>
+    <p><a href="/">Retour à l'application</a></p>
+
+    <script type="module">
+        const imports = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+        const scripts = ['/app/main.js', '/app/updater.js', '/sw.js'];
+        const styles = ['app', 'extra', 'events', 'stats', 'reports', 'finitions', 'theme', 'ux'].map(n => `/app/${n}.css`);
+        const fence = '\u0060'.repeat(3);
+
+        const list = document.getElementById('list');
+        const summary = document.getElementById('summary');
+        let bad = 0;
+
+        function line(ok, label, detail) {
+            const li = document.createElement('li');
+
+            li.className = ok ? 'ok' : 'ko';
+            li.textContent = `${ok ? '✔' : '✘'} ${label}${detail ? ` — ${detail}` : ''}`;
+            list.append(li);
+
+            if (!ok) bad += 1;
+        }
+
+        async function fetchText(url, kind) {
+            const res = await fetch(url, { cache: 'no-store' });
+
+            if (!res.ok) throw new Error(res.status === 404 ? 'fichier absent (404)' : `erreur HTTP ${res.status}`);
+
+            const text = await res.text();
+
+            if (/^\s*</.test(text)) throw new Error('le début du fichier contient du HTML ou du texte parasite');
+            if (text.includes(fence)) throw new Error('des marques de code (trois apostrophes inversées) ont été collées dans le fichier');
+
+            const end = text.trimEnd();
+            const closed = kind === 'css' ? /(\}|\*\/)$/.test(end) : /(;|\})$/.test(end) || /\/\/[^\n]*$/.test(end);
+
+            if (!closed) throw new Error('le fichier semble coupé (fin inattendue)');
+
+            return text;
+        }
+
+        for (const [name, url] of Object.entries(imports)) {
+            try {
+                await fetchText(url, 'js');
+                await import(name); // exécute le fichier : une erreur de syntaxe est détectée ici
+                line(true, url);
+            } catch (e) {
+                line(false, url, e.message);
+            }
+        }
+
+        for (const url of scripts) {
+            try {
+                await fetchText(url, 'js');
+                line(true, url);
+            } catch (e) {
+                line(false, url, e.message);
+            }
+        }
+
+        for (const url of styles) {
+            try {
+                await fetchText(url, 'css');
+                line(true, url);
+            } catch (e) {
+                line(false, url, e.message);
+            }
+        }
+
+        try {
+            const res = await fetch('/manifest.webmanifest', { cache: 'no-store' });
+
+            JSON.parse(await res.text());
+            line(true, '/manifest.webmanifest');
+        } catch (e) {
+            line(false, '/manifest.webmanifest', 'absent ou invalide');
+        }
+
+        summary.textContent = bad === 0
+            ? 'Tous les fichiers sont corrects. Si un écran pose encore problème, envoyez-moi sa capture.'
+            : `${bad} fichier(s) à corriger. Recopiez-les depuis mes messages, puis rechargez cette page.`;
+        summary.className = bad === 0 ? '' : 'bad';
+    </script>
+</body>
+</html>

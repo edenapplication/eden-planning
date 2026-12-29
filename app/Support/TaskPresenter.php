@@ -103,6 +103,7 @@ class TaskPresenter
             'title' => $t->title,
             'status' => $this->enum($t->status),
             'priority' => $this->enum($t->priority),
+            'is_priority' => (bool) $t->is_priority,
             'visibility' => $this->enum($t->visibility),
             'planning_mode' => $t->planning_mode->value,
             'planned_start_at' => $this->iso($t->planned_start_at),

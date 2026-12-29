@@ -45,6 +45,8 @@ let current = null;
 let lastRefresh = Date.now();
 let alarmSeen = null; // plus grand identifiant déjà vu : évite de rejouer une alarme au chargement
 
+const loadingNode = () => h('div', { class: 'loading' }, 'Chargement…');
+
 const ctx = {
     user: null,
     setTitle(text, back = null) {
@@ -139,17 +141,25 @@ async function route() {
         return;
     }
 
-    show(h('div', { class: 'loading' }, 'Chargement…'));
+    show(loadingNode());
 
     let module;
 
     try {
         module = await import(`view/${found[1]}`);
-    } catch {
+    } catch (err) {
+        console.error(`Chargement de l'écran « ${found[1]} » impossible :`, err);
+
         if (token !== routeToken) return;
 
-        ctx.setTitle('Bientôt disponible', '#/');
-        show(h('div', { class: 'card' }, h('p', {}, 'Cette section sera ajoutée au prochain lot.')));
+        ctx.setTitle('Écran indisponible', '#/');
+        show(h('div', { class: 'card error' },
+            h('p', {}, 'Cet écran n\'a pas pu être chargé.'),
+            h('p', { class: 'muted small' }, `Module « ${found[1]} » : ${err && err.message ? err.message : String(err)}`),
+            h('p', { class: 'small' }, 'Pour identifier le fichier en cause, ouvrez /app/check.html'),
+            h('div', { class: 'actions' },
+                h('button', { class: 'btn', type: 'button', onclick: () => location.reload() }, 'Recharger'),
+                h('a', { class: 'btn', href: '/app/check.html' }, 'Contrôler les fichiers'))));
 
         return;
     }
@@ -157,9 +167,20 @@ async function route() {
     if (token !== routeToken) return;
 
     try {
-        const page = h('div', { class: 'page' });
+        // L'indicateur reste affiché tant que l'écran n'a pas dessiné son contenu : jamais de page blanche
+        const page = h('div', { class: 'page' }, loadingNode());
+
         show(page);
-        current = (await module.render(page, found[0].slice(1), ctx)) || null;
+
+        const view = (await module.render(page, found[0].slice(1), ctx)) || null;
+
+        if (token !== routeToken) {
+            if (view && view.destroy) view.destroy(); // l'utilisateur a déjà changé d'écran
+
+            return;
+        }
+
+        current = view;
         lastRefresh = Date.now();
         window.scrollTo(0, 0);
     } catch (e) {

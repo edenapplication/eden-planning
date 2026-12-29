@@ -35,7 +35,9 @@ class TaskQueryService
 
         $this->visibleWithDetails($query, $viewer);
 
-        switch ($f['scope'] ?? 'all') {
+        $scope = $f['scope'] ?? 'all';
+
+        switch ($scope) {
             case 'assigned':
                 $query->where('assignee_id', $viewer->id);
                 break;
@@ -71,6 +73,16 @@ class TaskQueryService
         }
         if (! empty($f['q'])) {
             $query->where('title', 'like', '%' . addcslashes($f['q'], '%_\\') . '%');
+        }
+
+        // Dans « Mes tâches », les tâches ouvertes passées en priorité par un supérieur viennent en premier
+        if ($scope === 'assigned') {
+            $open = collect([
+                TaskStatus::PendingAcceptance, TaskStatus::Scheduled, TaskStatus::InProgress,
+                TaskStatus::Paused, TaskStatus::Suspended,
+            ])->map(fn (TaskStatus $s) => "'{$s->value}'")->implode(',');
+
+            $query->orderByRaw("CASE WHEN is_priority = 1 AND status IN ({$open}) THEN 0 ELSE 1 END");
         }
 
         $sort = in_array($f['sort'] ?? '', ['due_at', 'planned_start_at', 'created_at'], true) ? $f['sort'] : 'due_at';

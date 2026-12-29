@@ -50,7 +50,7 @@ class TaskCreationService
             'assignment_allowed' => $this->hierarchy->canAssign($requester, $assignee),
             'requires_acceptance' => $requester->id !== $assignee->id,
             'planning' => $p['planning_mode'] === PlanningMode::FixedSlot
-                ? $this->planning->check($assignee, $p['planned_start_at'], $p['planned_end_at'])->toArray()
+                ? $this->planning->check($assignee, $p['planned_start_at'], $p['planned_end_at'], null, $requester)->toArray()
                 : null,
         ];
     }
@@ -104,6 +104,7 @@ class TaskCreationService
                 'due_at' => $p['due_at'],
                 'original_due_at' => $p['due_at'],
                 'priority' => $p['priority'],
+                'is_priority' => $forced, // insertion forcée par un supérieur : la tâche passe en tête de liste
                 'visibility' => $p['visibility'],
                 'status' => $personal ? TaskStatus::Scheduled : TaskStatus::PendingAcceptance,
                 'source' => $source,

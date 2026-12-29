@@ -31,12 +31,16 @@ class HomeController extends ApiController
             ->where('status', TaskStatus::Completed->value)
             ->whereDoesntHave('evaluation');
 
+        // Les tâches passées en priorité par un supérieur viennent toujours en premier
         $inProgress = Task::with($with)
             ->where('assignee_id', $user->id)
             ->whereIn('status', [TaskStatus::InProgress->value, TaskStatus::Paused->value, TaskStatus::Suspended->value])
+            ->orderByDesc('is_priority')
             ->orderBy('actual_start_at')->limit(10)->get();
 
-        $toAccept = $toAcceptQuery()->with($with)->orderByRaw('COALESCE(planned_start_at, due_at)')->limit(10)->get();
+        $toAccept = $toAcceptQuery()->with($with)
+            ->orderByDesc('is_priority')
+            ->orderByRaw('COALESCE(planned_start_at, due_at)')->limit(10)->get();
 
         // À faire dans les 7 jours, y compris ce qui aurait déjà dû commencer
         $limit = now()->addDays(7);
@@ -47,6 +51,7 @@ class HomeController extends ApiController
                 $q->where(fn ($s) => $s->where('planning_mode', 'fixed_slot')->where('planned_start_at', '<', $limit))
                     ->orWhere(fn ($d) => $d->where('planning_mode', 'deadline')->where('due_at', '<', $limit));
             })
+            ->orderByDesc('is_priority')
             ->orderByRaw('COALESCE(planned_start_at, due_at)')->limit(10)->get();
 
         $toEvaluate = $toEvaluateQuery()->with($with)->orderByDesc('actual_end_at')->limit(10)->get();

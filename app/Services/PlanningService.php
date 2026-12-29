@@ -166,9 +166,17 @@ class PlanningService
         return $minutes;
     }
 
-    /** Analyse un créneau pour un exécutant : conflits, absences, avertissements. */
-    public function check(User $assignee, CarbonInterface $start, CarbonInterface $end, ?int $ignoreTaskId = null): PlanningCheck
-    {
+    /**
+     * Analyse un créneau pour un exécutant : conflits, absences, avertissements.
+     * Si $viewer est fourni, le titre d'une tâche en conflit n'est donné que s'il a le droit de la voir.
+     */
+    public function check(
+        User $assignee,
+        CarbonInterface $start,
+        CarbonInterface $end,
+        ?int $ignoreTaskId = null,
+        ?User $viewer = null,
+    ): PlanningCheck {
         // Les bornes doivent être en UTC pour les requêtes SQL
         $start = CarbonImmutable::instance($start)->utc();
         $end = CarbonImmutable::instance($end)->utc();
@@ -180,13 +188,22 @@ class PlanningService
             ->where('planned_start_at', '<', $end)
             ->where('planned_end_at', '>', $start)
             ->when($ignoreTaskId, fn ($q) => $q->where('id', '!=', $ignoreTaskId))
-            ->get(['id', 'planned_start_at', 'planned_end_at', 'visibility'])
-            ->map(fn (Task $t) => [
-                'id' => $t->id,
-                'starts_at' => $t->planned_start_at->toIso8601String(),
-                'ends_at' => $t->planned_end_at->toIso8601String(),
-                'confidential' => $t->isConfidential(),
-            ])->all();
+            ->orderBy('planned_start_at')
+            ->get(['id', 'title', 'requester_id', 'assignee_id', 'planned_start_at', 'planned_end_at', 'visibility', 'status'])
+            ->map(function (Task $t) use ($viewer) {
+                // Sans visiteur identifié, ou sans droit de voir la tâche, on ne révèle ni son titre ni son identifiant
+                $visible = $viewer !== null && $this->hierarchy->canViewTaskDetails($viewer, $t);
+
+                return array_filter([
+                    'id' => $visible ? $t->id : null,
+                    'title' => $visible ? $t->title : null,
+                    'masked' => ! $visible,
+                    'status' => $t->status->value,
+                    'starts_at' => $t->planned_start_at->toIso8601String(),
+                    'ends_at' => $t->planned_end_at->toIso8601String(),
+                    'confidential' => $t->isConfidential(),
+                ], fn ($v) => $v !== null);
+            })->all();
 
         $check->eventConflicts = Event::where('status', EventStatus::Scheduled->value)
             ->where('starts_at', '<', $end)
@@ -260,7 +277,11 @@ class PlanningService
     /**
      * Applique les règles d'un créneau fixe. Retourne ['forced' => bool, 'check' => array].
      *
-     * Options : force (insertion forcée, supérieur uniquement), acknowledge_warnings.
+     * Conflit : refusé, sauf insertion forcée, réservée à un supérieur hiérarchique de l'exécutant.
+     * Quand $ignoreTaskId est fourni (modification ou réattribution), la marque « priorité » de cette tâche
+     * est mise à jour selon le résultat ; les appelants travaillent dans une transaction, qui l'annule en cas d'échec.
+     *
+     * Options : force, acknowledge_warnings.
      */
     public function enforce(
         User $requester,
@@ -270,13 +291,13 @@ class PlanningService
         array $options = [],
         ?int $ignoreTaskId = null,
     ): array {
-        $check = $this->check($assignee, $start, $end, $ignoreTaskId);
+        $check = $this->check($assignee, $start, $end, $ignoreTaskId, $requester);
 
         if ($check->absences !== []) {
             throw BusinessRuleException::make(
                 'assignee_unavailable',
                 'Le collaborateur est en congé ou absent sur ce créneau.',
-                $check->toArray(),
+                $this->context($check, $requester, $assignee),
             );
         }
 
@@ -286,16 +307,16 @@ class PlanningService
             if (empty($options['force'])) {
                 throw BusinessRuleException::make(
                     'planning_conflict',
-                    'Ce créneau chevauche une autre tâche ou un événement.',
-                    $check->toArray(),
+                    $this->conflictMessage($check, $assignee),
+                    $this->context($check, $requester, $assignee),
                 );
             }
 
             if (! $this->hierarchy->isSuperiorTo($requester, $assignee)) {
                 throw BusinessRuleException::make(
                     'forced_insertion_forbidden',
-                    'Seul un supérieur hiérarchique peut forcer une insertion.',
-                    $check->toArray(),
+                    'Seul un supérieur hiérarchique peut forcer une insertion. Choisissez un autre créneau ou un autre exécutant.',
+                    $this->context($check, $requester, $assignee),
                     403,
                 );
             }
@@ -307,11 +328,41 @@ class PlanningService
             throw BusinessRuleException::make(
                 'planning_warnings',
                 'Ce créneau appelle une confirmation.',
-                $check->toArray(),
+                $this->context($check, $requester, $assignee),
             );
         }
 
+        if ($ignoreTaskId !== null) {
+            Task::whereKey($ignoreTaskId)->update(['is_priority' => $forced]);
+        }
+
         return ['forced' => $forced, 'check' => $check->toArray()];
+    }
+
+    /** Détail d'un refus : conflits, mais aussi qui est concerné et si l'utilisateur peut passer outre. */
+    private function context(PlanningCheck $check, User $requester, User $assignee): array
+    {
+        return $check->toArray() + [
+            'assignee' => ['id' => $assignee->id, 'name' => $assignee->full_name],
+            'can_force' => $this->hierarchy->isSuperiorTo($requester, $assignee),
+        ];
+    }
+
+    /** « X est occupé(e) sur ce créneau (tâche « Y », de HH:MM à HH:MM) » */
+    private function conflictMessage(PlanningCheck $check, User $assignee): string
+    {
+        $first = $check->taskConflicts[0] ?? null;
+
+        if ($first === null) {
+            return "{$assignee->full_name} est occupé(e) sur ce créneau (événement).";
+        }
+
+        $hm = fn (string $iso) => CarbonImmutable::parse($iso)->setTimezone($this->timezone())->format('H:i');
+        $what = ! empty($first['title']) ? "tâche « {$first['title']} », de " : 'de ';
+        $text = "{$assignee->full_name} est occupé(e) sur ce créneau ({$what}{$hm($first['starts_at'])} à {$hm($first['ends_at'])})";
+        $more = count($check->taskConflicts) - 1;
+
+        return $text . ($more > 0 ? " et {$more} autre(s) tâche(s)" : '') . '.';
     }
 
     /** @param array<int, array{0: CarbonImmutable, 1: CarbonImmutable}> $periods */

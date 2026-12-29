@@ -1,4 +1,5 @@
 import { ApiError } from 'api';
+import { countdown } from 'countdown';
 
 export const TZ = 'Africa/Douala';
 
@@ -124,11 +125,13 @@ export const badge = status => h('span', { class: `badge st-${status.value}` }, 
 export function taskCard(t) {
     const other = t.assignee && t.assignee.id === meId ? t.requester : t.assignee;
     const label = t.is_personal ? 'Personnelle' : (other ? `${t.assignee && t.assignee.id === meId ? 'De' : 'Pour'} ${other.name}` : '');
+    const timer = countdown(t);
 
     return h('a', { class: `card task pr-${t.priority.value}`, href: `#/tache/${t.id}` },
         h('div', { class: 'row between' }, h('span', { class: 'title' }, t.title), badge(t.status)),
         h('div', { class: 'muted small' }, [when(t), label].filter(Boolean).join(' · ')),
-        t.overdue ? h('span', { class: 'tag danger' }, 'En retard') : null,
+        timer ? h('div', { class: 'cd-row' }, timer) : null,
+        t.is_priority ? h('span', { class: 'tag priority' }, 'Priorité') : null,
         t.visibility.value === 'confidential' ? h('span', { class: 'tag' }, 'Confidentielle') : null,
         t.priority.value === 'urgent' || t.priority.value === 'high' ? h('span', { class: `tag pr-${t.priority.value}` }, t.priority.label) : null,
     );
@@ -270,11 +273,22 @@ export function confirmDialog({ title, message, confirm = 'Confirmer', cancel = 
 
 // ---------------------------------------------------------------- Règles de planning
 
+const hm = iso => F_T.format(new Date(iso));
+
 function planningText(context = {}) {
     const lines = [];
     const range = i => `${dt(i.starts_at)} → ${dt(i.ends_at)}`;
+    const name = context.assignee && context.assignee.name;
 
-    (context.task_conflicts || []).forEach(c => lines.push(`• Chevauche une autre tâche (${range(c)})`));
+    (context.task_conflicts || []).forEach(c => {
+        const who = name ? `${name} est occupé(e) sur ce créneau` : 'Ce créneau est déjà occupé';
+        const what = c.title
+            ? `tâche « ${c.title} », de ${hm(c.starts_at)} à ${hm(c.ends_at)}`
+            : `de ${hm(c.starts_at)} à ${hm(c.ends_at)}`;
+
+        lines.push(`• ${who} (${what})`);
+    });
+
     (context.event_conflicts || []).forEach(c => lines.push(`• Chevauche un événement (${range(c)})`));
     (context.absences || []).forEach(a => lines.push(`• ${a.label} (${range(a)})`));
     (context.warnings || []).forEach(w => lines.push(`• ${w.message}`));
@@ -284,7 +298,7 @@ function planningText(context = {}) {
 
 /**
  * Exécute une action de planning ; si le serveur demande une confirmation (avertissements)
- * ou une insertion forcée (conflit), l'utilisateur décide et l'action est relancée.
+ * ou signale un conflit, l'utilisateur décide et l'action est relancée.
  * `run` reçoit les options à fusionner dans la requête. Retourne null si l'utilisateur renonce.
  */
 export async function withPlanning(run) {
@@ -309,10 +323,27 @@ export async function withPlanning(run) {
             }
 
             if (e.code === 'planning_conflict') {
+                const canForce = e.context ? e.context.can_force : undefined;
+                const name = e.context && e.context.assignee ? e.context.assignee.name : 'l\'exécutant';
+
+                // Pas de droit de forcer : l'assignation est bloquée, avec des pistes
+                if (canForce === false) {
+                    await confirmDialog({
+                        title: 'Assignation impossible',
+                        message: `${planningText(e.context)}\n\nSeul un supérieur hiérarchique peut passer outre ce conflit. Choisissez un autre créneau ou un autre exécutant.`,
+                        confirm: 'Compris',
+                        cancel: 'Fermer',
+                    });
+
+                    return null;
+                }
+
                 const ok = await confirmDialog({
                     title: 'Conflit de planning',
-                    message: `${planningText(e.context)}\n\nSeul un supérieur hiérarchique peut forcer l'insertion.`,
-                    confirm: 'Forcer l\'insertion',
+                    message: canForce === true
+                        ? `${planningText(e.context)}\n\nEn forçant l'assignation, la nouvelle tâche passera avant l'autre dans la liste de ${name}.`
+                        : `${planningText(e.context)}\n\nSeul un supérieur hiérarchique peut forcer l'insertion.`,
+                    confirm: 'Forcer l\'assignation',
                     danger: true,
                 });
 
