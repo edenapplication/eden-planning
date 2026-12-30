@@ -6,6 +6,8 @@ use App\Enums\NotificationType;
 use App\Models\PushSubscription;
 use App\Models\UserNotification;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
 
@@ -37,8 +39,16 @@ class PushService
             'privateKey' => config('push.vapid.private_key'),
         ]]);
 
+        $type = $this->type($notification);
         $payload = json_encode($this->payload($notification), JSON_UNESCAPED_UNICODE);
-        $urgency = $this->type($notification)?->alarm() ? 'high' : 'normal';
+
+        // Priorité haute : livraison immédiate même quand le téléphone est au repos.
+        // Les alertes horaires périmées vite (15 min) ne valent plus rien si elles arrivent en retard.
+        $options = [
+            'TTL' => $type?->alarm() ? 900 : 86400,
+            'urgency' => $this->important($type) ? 'high' : 'normal',
+        ];
+
         $sent = 0;
 
         foreach ($subscriptions as $subscription) {
@@ -49,7 +59,7 @@ class PushService
                     'keys' => ['p256dh' => $subscription->p256dh_key, 'auth' => $subscription->auth_token],
                 ]),
                 $payload,
-                ['TTL' => 3600, 'urgency' => $urgency],
+                $options,
             );
 
             if ($report->isSuccess()) {
@@ -69,27 +79,61 @@ class PushService
         return $sent;
     }
 
-    /** Écran verrouillé : texte générique si la notification est sensible. */
+    /**
+     * Contenu envoyé au téléphone. Les alertes sensibles restent génériques sur l'écran verrouillé.
+     * « group » regroupe les alertes d'une même tâche, d'un même événement ou d'un même rapport en une seule notification.
+     */
     public function payload(UserNotification $notification): array
     {
-        $sensitive = $notification->is_sensitive;
-        $data = (array) ($notification->data ?? []);
+        $notification->loadMissing(['task:id,title', 'event:id,title']);
 
-        $url = match (true) {
-            $notification->task_id !== null => '/?tache=' . $notification->task_id,
-            $notification->event_id !== null => '/?evenement=' . $notification->event_id,
-            ! empty($data['report_id']) => '/?rapport=' . (int) $data['report_id'],
-            default => '/notifications',
+        $type = $this->type($notification);
+        $data = (array) ($notification->data ?? []);
+        $sensitive = (bool) $notification->is_sensitive;
+
+        $taskId = $notification->task_id;
+        $eventId = $notification->event_id;
+        $reportId = ! empty($data['report_id']) ? (int) $data['report_id'] : null;
+
+        [$route, $url] = match (true) {
+            $taskId !== null => ["#/tache/{$taskId}", "/?tache={$taskId}"],
+            $eventId !== null => ["#/evenement/{$eventId}", "/?evenement={$eventId}"],
+            $reportId !== null => ["#/rapport/{$reportId}", "/?rapport={$reportId}"],
+            default => ['#/notifications', '/notifications'],
+        };
+
+        $group = match (true) {
+            $sensitive => 'private',
+            $taskId !== null => "task-{$taskId}",
+            $eventId !== null => "event-{$eventId}",
+            $reportId !== null => "report-{$reportId}",
+            default => 'n-' . $notification->id,
         };
 
         return [
             'title' => $sensitive ? 'EDEN Planning' : $notification->title,
             'body' => $sensitive ? 'Vous avez une nouvelle notification.' : (string) $notification->body,
-            'tag' => 'n-' . $notification->id,
+            'generic' => $sensitive,
+            'group' => $group,
+            'group_title' => $sensitive ? null : ($notification->task?->title ?? $notification->event?->title),
+            'route' => $route,
             'url' => $url,
             'notification_id' => $notification->id,
-            'alarm' => (bool) $this->type($notification)?->alarm(),
+            // Lien signé et temporaire : « Marquer comme lu » fonctionne sans ouvrir l'application
+            'read_url' => Route::has('push.read')
+                ? URL::temporarySignedRoute('push.read', now()->addDays(3), ['id' => $notification->id], false)
+                : null,
+            'badge_count' => UserNotification::where('user_id', $notification->user_id)->whereNull('read_at')->count(),
+            'important' => $this->important($type),
+            'alarm' => (bool) $type?->alarm(),
+            'timestamp' => $notification->created_at?->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
         ];
+    }
+
+    /** Les types purement informatifs (désactivables) sont en priorité normale ; tout le reste est urgent. */
+    private function important(?NotificationType $type): bool
+    {
+        return $type === null || ! $type->mutable();
     }
 
     private function type(UserNotification $notification): ?NotificationType

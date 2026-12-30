@@ -160,3 +160,4 @@ require __DIR__ . '/events.php';
 require __DIR__ . '/stats.php';
 require __DIR__ . '/reports.php';
 require __DIR__ . '/version.php';
+require __DIR__ . '/push.php';

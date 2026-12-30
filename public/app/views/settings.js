@@ -55,6 +55,46 @@ export async function render(root, params, ctx) {
 
     drawPush(push);
 
+    // ---- Bannière flottante : guide de réglage et test différé
+    const android = /android/i.test(navigator.userAgent);
+    const ios = isIOS();
+
+    const steps = items => h('ol', { class: 'small', style: 'padding-left:20px;margin:6px 0' }, items.map(t => h('li', { style: 'margin:3px 0' }, t)));
+
+    const androidGuide = h('div', {},
+        h('strong', { class: 'small' }, 'Sur Android'),
+        steps([
+            'Activez d\'abord les notifications sur cet appareil (carte ci-dessus).',
+            'Réglages du téléphone, Applications, EDEN Planning (ou Chrome), Notifications : ouvrez la catégorie d\'EDEN Planning et réglez l\'importance sur « Urgent » ou « Afficher en fenêtre contextuelle ».',
+            'Même endroit ou menu Batterie : choisissez « Sans restriction » et autorisez l\'activité en arrière-plan. Sur Tecno, Infinix, Xiaomi ou Samsung, ces téléphones retardent sinon les alertes (menu « Démarrage automatique » ou « Gestion des applications »).',
+            'Vérifiez que « Ne pas déranger » est désactivé, ou qu\'il autorise EDEN Planning.',
+        ]));
+
+    const iosGuide = h('div', {},
+        h('strong', { class: 'small' }, 'Sur iPhone (iOS 16.4 ou plus)'),
+        steps([
+            'L\'application doit être installée sur l\'écran d\'accueil (Partager, « Sur l\'écran d\'accueil »), puis ouverte depuis son icône.',
+            'Réglages de l\'iPhone, Notifications, EDEN Planning : autorisez les notifications, cochez « Écran verrouillé », « Centre de notifications » et « Bandeaux », puis choisissez le style « Persistant » et activez « Pastilles ».',
+            'Les modes de concentration (Ne pas déranger, Travail…) peuvent masquer les alertes : autorisez EDEN Planning dans ces modes.',
+        ]));
+
+    const delayed = h('button', { class: 'btn small', type: 'button' }, 'Tester dans 15 secondes');
+
+    delayed.addEventListener('click', async () => {
+        try {
+            await api.post('/api/notifications/test-differe', { delay: 15 });
+            toast('Test lancé : quittez l\'application ou verrouillez l\'écran, la notification arrive dans 15 secondes.', 'success');
+        } catch (err) {
+            toast(err.message, 'error');
+        }
+    });
+
+    const headsUp = h('section', { class: 'card' },
+        h('p', { class: 'small' }, 'Pour qu\'une alerte s\'affiche en bannière flottante au-dessus des autres applications, même quand EDEN Planning est fermée, le téléphone doit l\'autoriser. C\'est un réglage du téléphone, à faire une fois :'),
+        ios ? [iosGuide, android ? null : null] : (android ? [androidGuide] : [androidGuide, iosGuide]),
+        h('div', { class: 'actions' }, delayed),
+        h('p', { class: 'muted small' }, 'Le test exige que les notifications soient activées sur cet appareil.'));
+
     // ---- Son des alertes (propre à cet appareil)
     const sound = h('input', { type: 'checkbox', checked: soundEnabled() });
 
@@ -116,7 +156,7 @@ export async function render(root, params, ctx) {
             window.__installPrompt = null;
         } }, 'Installer l\'application'));
     } else {
-        installBox.append(h('p', { class: 'small muted' }, isIOS()
+        installBox.append(h('p', { class: 'small muted' }, ios
             ? 'Dans Safari : Partager, puis « Sur l\'écran d\'accueil ».'
             : 'Dans le menu du navigateur : « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ». Cela exige une connexion sécurisée (HTTPS).'));
     }
@@ -152,6 +192,9 @@ export async function render(root, params, ctx) {
 
         h('h3', {}, 'Notifications sur cet appareil'),
         h('section', { class: 'card' }, pushBox),
+
+        h('h3', {}, 'Bannière au-dessus des autres applications'),
+        headsUp,
 
         h('h3', {}, 'Son des alertes'),
         h('section', { class: 'card' },

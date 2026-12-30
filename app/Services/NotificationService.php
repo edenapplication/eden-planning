@@ -39,9 +39,10 @@ class NotificationService
         ?string $dedupeKey = null,
         bool $sensitive = false,
         ?Event $event = null,
+        ?int $pushDelay = null,
     ): ?UserNotification {
         try {
-            return $this->deliver($recipient, $type, $title, $body, $task, $data, $dedupeKey, $sensitive, $event);
+            return $this->deliver($recipient, $type, $title, $body, $task, $data, $dedupeKey, $sensitive, $event, $pushDelay);
         } catch (Throwable $e) {
             report($e);
 
@@ -59,6 +60,7 @@ class NotificationService
         ?string $dedupeKey,
         bool $sensitive,
         ?Event $event,
+        ?int $pushDelay,
     ): ?UserNotification {
         $user = $recipient instanceof User ? $recipient : ($recipient ? User::find($recipient) : null);
 
@@ -68,6 +70,12 @@ class NotificationService
 
         if ($dedupeKey !== null && UserNotification::where('dedupe_key', $dedupeKey)->exists()) {
             return null;
+        }
+
+        // Tâche passée en priorité par un supérieur : l'exécutant doit le voir tout de suite
+        if ($task?->is_priority && in_array($type, [NotificationType::TaskAssigned, NotificationType::ReacceptanceRequired], true)) {
+            $title = 'Tâche prioritaire à accepter';
+            $body = 'Passée en priorité par un supérieur. ' . ($body ?? '');
         }
 
         $preference = NotificationPreference::where('user_id', $user->id)->first();
@@ -104,7 +112,11 @@ class NotificationService
         }
 
         if (filled(config('push.vapid.public_key')) && PushSubscription::where('user_id', $user->id)->exists()) {
-            SendPushNotification::dispatch($notification->id);
+            $pending = SendPushNotification::dispatch($notification->id);
+
+            if ($pushDelay) {
+                $pending->delay(now()->addSeconds($pushDelay));
+            }
         }
 
         return $notification;

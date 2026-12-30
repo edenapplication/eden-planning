@@ -4,6 +4,7 @@
     $modules = [
         'main' => 'main.js', 'api' => 'api.js', 'ui' => 'ui.js', 'push' => 'push.js', 'voice' => 'voice.js',
         'alerts' => 'alerts.js', 'updater' => 'updater.js', 'loader' => 'loader.js', 'countdown' => 'countdown.js',
+        'notif-sync' => 'notif-sync.js',
     ];
     foreach ([
         'home', 'tasks', 'task', 'notifications', 'settings', 'agenda', 'new-task', 'admin', 'events', 'event',
@@ -86,5 +87,6 @@
     <script type="importmap">{!! json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES) !!}</script>
     <script type="module">import 'main';</script>
     <script type="module">import 'updater';</script>
+    <script type="module">import 'notif-sync';</script>
 </body>
 </html>
