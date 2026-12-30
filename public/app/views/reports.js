@@ -39,17 +39,21 @@ function applyPreset(id) {
     state.to = to;
 }
 
+/** Aplatit les listes et retire les valeurs vides avant de les confier au DOM. */
+const clean = nodes => nodes.flat(Infinity).filter(n => n !== null && n !== undefined && n !== false);
+
 export async function render(root, params, ctx) {
     ctx.setTitle('Rapports', '#/');
 
     if (!state.from) applyPreset('last');
 
-    const [optRes, catRes] = await Promise.all([
+    const [optRes, catRes, schedRes] = await Promise.all([
         api.get('/api/rapports/options'),
         api.get('/api/categories').catch(() => ({ data: [] })),
+        api.get('/api/rapports/planification').catch(() => null),
     ]);
 
-    const opts = optRes.data;
+    const opts = optRes.data ?? optRes;
     ctx.cached(optRes.cached);
 
     if (!state.template || !opts.templates.some(t => String(t.id) === state.template)) {
@@ -58,7 +62,7 @@ export async function render(root, params, ctx) {
         state.template = def ? String(def.id) : '';
     }
 
-    // ---- Formulaire
+    // ---- Formulaire de génération
     const chips = h('div', { class: 'chips' });
     const fromInput = h('input', { type: 'date' });
     const toInput = h('input', { type: 'date' });
@@ -158,10 +162,74 @@ export async function render(root, params, ctx) {
 
     const option = (input, text, help) => [h('label', { class: 'check' }, input, text), help ? h('div', { class: 'muted small opt-help' }, help) : null];
 
+    // ---- Rapport mensuel automatique
+    function scheduleCard(initial) {
+        let s = initial;
+        const box = h('section', { class: 'card form' });
+
+        function draw() {
+            const enabled = h('input', { type: 'checkbox', checked: s.enabled });
+            const day = h('select', {}, Array.from({ length: 28 }, (_, i) => h('option', { value: String(i + 1) }, String(i + 1))));
+            const tpl = h('select', {}, opts.templates.map(t => h('option', { value: String(t.id) }, t.name)));
+            const sTitles = h('input', { type: 'checkbox', checked: s.options.include_titles });
+            const sAnon = h('input', { type: 'checkbox', checked: s.options.anonymize });
+            const sExclude = h('input', { type: 'checkbox', checked: s.options.exclude_personal });
+            const save = h('button', { class: 'btn primary', type: 'button' }, 'Enregistrer');
+            const defaultId = (opts.templates.find(t => t.is_default) || opts.templates[0] || {}).id;
+
+            day.value = String(s.day_of_month);
+            tpl.value = String(s.template_id || defaultId || '');
+
+            save.addEventListener('click', async () => {
+                save.disabled = true;
+
+                try {
+                    s = (await api.put('/api/rapports/planification', {
+                        enabled: enabled.checked,
+                        day_of_month: Number(day.value),
+                        template_id: tpl.value ? Number(tpl.value) : null,
+                        options: { include_titles: sTitles.checked, anonymize: sAnon.checked, exclude_personal: sExclude.checked },
+                    })).data;
+
+                    toast('Réglage enregistré.', 'success');
+                    draw();
+                } catch (e) {
+                    toast(e.message, 'error');
+                    save.disabled = false;
+                }
+            });
+
+            const lines = [];
+
+            if (s.last_period_label) lines.push(`Dernier rapport automatique : ${s.last_period_label}.`);
+            if (s.enabled && s.due_now) lines.push('Génération imminente (au prochain passage du planificateur).');
+            else if (s.enabled && s.next_run_date) lines.push(`Prochain rapport : le ${fmt(s.next_run_date)}, pour ${s.next_period_label}.`);
+
+            box.replaceChildren(...clean([
+                h('strong', {}, 'Rapport mensuel automatique'),
+                h('p', { class: 'muted small' }, 'Chaque mois, à 7 h (heure de Douala), le rapport du mois précédent est généré et vous recevez une alerte. Relisez-le avant de le diffuser.'),
+                h('label', { class: 'check' }, enabled, 'Activer'),
+                h('div', { class: 'field', style: 'margin-top:8px' }, h('label', {}, 'Jour du mois (1 à 28)'), day),
+                opts.templates.length > 1 ? h('div', { class: 'field' }, h('label', {}, 'Modèle'), tpl) : null,
+                option(sTitles, 'Inclure les titres des tâches'),
+                option(sAnon, 'Protéger les noms des collaborateurs'),
+                option(sExclude, 'Sans les tâches personnelles'),
+                lines.map(l => h('div', { class: 'muted small' }, l)),
+                s.last_report_id ? h('a', { class: 'btn small', href: `#/rapport/${s.last_report_id}`, style: 'margin-top:6px' }, 'Ouvrir le dernier rapport') : null,
+                s.last_error ? h('div', { class: 'alert small', style: 'margin-top:8px' }, s.last_error) : null,
+                h('div', { class: 'actions' }, save),
+            ]));
+        }
+
+        draw();
+
+        return box;
+    }
+
     drawChips();
     syncPeople();
 
-    root.replaceChildren(
+    root.replaceChildren(...clean([
         h('section', { class: 'card filters form' },
             h('strong', {}, 'Nouveau rapport'),
             h('div', { style: 'height:8px' }),
@@ -181,9 +249,10 @@ export async function render(root, params, ctx) {
             !opts.ai_configured ? h('div', { class: 'alert danger small' }, 'Aucune clé IA configurée : les tableaux seront créés, mais pas les textes.') : null,
             generate),
         stage,
+        schedRes ? scheduleCard(schedRes.data) : null,
         h('h3', {}, 'Mes rapports'),
         list,
-    );
+    ]));
 
     async function loadList() {
         try {
